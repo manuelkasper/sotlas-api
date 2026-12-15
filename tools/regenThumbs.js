@@ -2,18 +2,14 @@ const config = require('../config')
 const db = require('../db')
 const sharp = require('sharp')
 
-function regenerateThumbnails() {
-	// Fetch all summits with photos
-	db.getDb().collection('summits').find({'photos': {$exists: true, $ne: []}})
-		.each((err, summit) => {
-			if (summit) {
-				summit.photos.forEach(photo => {
-					regenerateThumbnailForPhoto(photo)
-				})
-			} else {
-				db.closeDb()
-			}
+async function regenerateThumbnails() {
+	const cursor = db.getDb().collection('summits').find({'photos': {$exists: true, $ne: []}})
+	for await (const summit of cursor) {
+		summit.photos.forEach(photo => {
+			regenerateThumbnailForPhoto(photo)
 		})
+	}
+	db.closeDb()
 }
 
 function regenerateThumbnailForPhoto(photo) {

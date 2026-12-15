@@ -176,12 +176,7 @@ function gpxForQuery(query, name, options, callback) {
 		filter.validFrom = {$lte: new Date()};
 		filter.validTo = {$gte: new Date()};
 	}
-	db.getDb().collection('summits').find(filter).sort({code: 1}).toArray((err, summits) => {
-		if (err) {
-			callback(err);
-			return;
-		}
-
+	db.getDb().collection('summits').find(filter).sort({code: 1}).toArray().then(summits => {
 		let minlat, minlon, maxlat, maxlon;
 		summits.forEach(summit => {
 			if (!minlat || summit.coordinates.latitude < minlat) {
@@ -234,7 +229,7 @@ function gpxForQuery(query, name, options, callback) {
 
 		gpx += "</gpx>";
 		callback(null, gpx);
-	});
+	}).catch(err => callback(err));
 }
 
 // Styles for KML export
@@ -308,12 +303,7 @@ function getStyle(points) {
 }
 
 function kmlForAssociation(associationCode, options, callback) {
-	db.getDb().collection('associations').findOne({code: associationCode}, (err, association) => {
-		if (err) {
-			callback(err);
-			return;
-		}
-
+	db.getDb().collection('associations').findOne({code: associationCode}).then(association => {
 		if (!association) {
 			callback(null, null);
 			return;
@@ -324,7 +314,7 @@ function kmlForAssociation(associationCode, options, callback) {
 			filter.validFrom = {$lte: new Date()};
 			filter.validTo = {$gte: new Date()};
 		}
-		db.getDb().collection('summits').find(filter).sort({code: 1}).toArray((err, summits) => {
+		return db.getDb().collection('summits').find(filter).sort({code: 1}).toArray().then(summits => {
 			let now = moment.utc();
 			let kmlName = 'SOTA Association ' + association.code + ' - ' + association.name;
 			let kml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -360,16 +350,11 @@ function kmlForAssociation(associationCode, options, callback) {
 
 			callback(null, kml);
 		});
-	});
+	}).catch(err => callback(err));
 }
 
 function kmlForRegion(associationCode, regionCode, options, callback) {
-	db.getDb().collection('associations').findOne({code: associationCode}, (err, association) => {
-		if (err) {
-			callback(err);
-			return;
-		}
-
+	db.getDb().collection('associations').findOne({code: associationCode}).then(association => {
 		if (!association) {
 			callback(null, null);
 			return;
@@ -380,7 +365,7 @@ function kmlForRegion(associationCode, regionCode, options, callback) {
 			filter.validFrom = {$lte: new Date()};
 			filter.validTo = {$gte: new Date()};
 		}
-		db.getDb().collection('summits').find(filter).sort({code: 1}).toArray((err, summits) => {
+		return db.getDb().collection('summits').find(filter).sort({code: 1}).toArray().then(summits => {
 			let now = moment.utc();
 			let kmlName = 'SOTA Region ' + associationCode + '/' + regionCode;
 			let kml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -414,7 +399,7 @@ function kmlForRegion(associationCode, regionCode, options, callback) {
 
 			callback(null, kml);
 		});
-	});
+	}).catch(err => callback(err));
 }
 
 function geoJsonForQuery(query, options, callback) {
@@ -423,12 +408,7 @@ function geoJsonForQuery(query, options, callback) {
 		filter.validFrom = {$lte: new Date()};
 		filter.validTo = {$gte: new Date()};
 	}
-	db.getDb().collection('summits').find(filter).sort({code: 1}).toArray((err, summits) => {
-		if (err) {
-			callback(err);
-			return;
-		}
-
+	db.getDb().collection('summits').find(filter).sort({code: 1}).toArray().then(summits => {
 		let features = summits.map(summit => {
 			return {
 				type: 'Feature',
@@ -452,7 +432,7 @@ function geoJsonForQuery(query, options, callback) {
 		}
 
 		callback(null, geojson);
-	});
+	}).catch(err => callback(err));
 }
 
 function gpxSymbol(summit, options) {

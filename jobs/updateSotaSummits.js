@@ -1,16 +1,16 @@
 const axios = require('axios');
 const MongoClient = require('mongodb').MongoClient;
 const config = require('../config');
-const assert = require('assert');
 const {parse} = require('csv-parse/sync');
 const fs = require('fs');
 const removeDiacritics = require('diacritics').remove;
 
 const client = new MongoClient(config.mongodb.url);
-client.connect(function (err) {
-	assert.equal(null, err);
-	
+client.connect().then(() => {
 	processSummitList(client.db(config.mongodb.dbName));
+}).catch(err => {
+	console.error(err);
+	process.exit(1);
 });
 
 async function processSummitList(db) {

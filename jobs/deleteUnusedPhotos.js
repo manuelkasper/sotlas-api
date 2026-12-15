@@ -1,6 +1,5 @@
 const Minio = require('minio')
 const MongoClient = require('mongodb').MongoClient
-const assert = require('assert')
 const config = require('../config')
 
 let minAgeForDeletion = 7*86400*1000
@@ -8,8 +7,7 @@ let minExpectedPhotos = 30000
 let maxDeletedPhotos = 1000
 
 const client = new MongoClient(config.mongodb.url)
-client.connect(async function (err) {
-  assert.equal(null, err)
+client.connect().then(async () => {
   let db = client.db(config.mongodb.dbName)
 
   // Obtain list of all used filenames from database
@@ -27,7 +25,10 @@ client.connect(async function (err) {
   await deleteFilesNotIn(config.photos.originalStorage, 'original/', keepFilenames)
 
   client.close()
-});
+}).catch(err => {
+  console.error(err)
+  process.exit(1)
+})
 
 async function deleteFilesNotIn(storage, prefix, keepFilenames) {
   let allFiles = await listFiles(storage, prefix)

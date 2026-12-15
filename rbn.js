@@ -133,14 +133,14 @@ class RbnReceiver {
 			};
 
 			// Check if this is a known SOTA activator
-			db.getDb().collection('activators').countDocuments({callsign: { $in: utils.makeCallsignVariations(spot.homeCallsign) }}, (error, result) => {
+			db.getDb().collection('activators').countDocuments({callsign: { $in: utils.makeCallsignVariations(spot.homeCallsign) }}).catch(() => 0).then(result => {
 				if (result > 0) {
 					spot.isActivator = true;
 				}
-				db.getDb().collection('rbnspots').insertOne(spot, (error, result) => {
-					// _id has now been added, but not in our preferred format
-					spot._id = spot._id.toHexString()
-					wsManager.broadcast({'rbnSpot': spot}, (ws) => {
+				return db.getDb().collection('rbnspots').insertOne(spot);
+			}).then(result => {
+				spot._id = result.insertedId.toHexString()
+				wsManager.broadcast({'rbnSpot': spot}, (ws) => {
 						if (!ws.rbnFilter) {
 							return false;
 						}
@@ -155,7 +155,8 @@ class RbnReceiver {
 
 						return false;
 					});
-				});
+			}).catch(error => {
+				console.error(error);
 			});
 		}
 	}
@@ -177,12 +178,7 @@ class RbnReceiver {
 
 		query.timeStamp = {$gte: new Date(new Date().getTime() - ws.rbnFilter.maxAge)};
 
-		db.getDb().collection('rbnspots').find(query).sort({timeStamp: -1}).limit(config.rbn.maxSpotHistory).toArray((err, rbnSpots) => {
-			if (err) {
-				console.error(err);
-				return;
-			}
-
+		db.getDb().collection('rbnspots').find(query).sort({timeStamp: -1}).limit(config.rbn.maxSpotHistory).toArray().then(rbnSpots => {
 			rbnSpots.forEach(spot => {
 				spot._id = spot._id.toHexString();
 			});
@@ -192,6 +188,8 @@ class RbnReceiver {
 				response.viewId = ws.rbnFilter.viewId;
 			}
 			wsManager.unicast(response, ws);
+		}).catch(err => {
+			console.error(err);
 		});
 	}
 

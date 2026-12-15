@@ -71,7 +71,7 @@ db.waitDb(() => {
 
 cronjobs();
 
-app.get('/summits/search', (req, res) => {
+app.get('/summits/search', async (req, res) => {
 	let limit = 100;
 	if (req.query.limit) {
 		let limitOverride = parseInt(req.query.limit);
@@ -84,21 +84,19 @@ app.get('/summits/search', (req, res) => {
 		return;
 	}
 	let q = req.query.q;
-	db.getDb().collection('summits').find({
+	try {
+		const summits = await db.getDb().collection('summits').find({
 			$or: [{code: {'$regex': q, '$options': 'i'}}, {name: {'$regex': q, '$options': 'i'}}, {nameNd: {'$regex': q, '$options': 'i'}}],
 			retired: {$in: [null, false]}
-		}, {projection: {'_id': false, 'photos': false, 'routes': false, 'links': false, 'resources': false}}).limit(limit).toArray((err, summits) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+		}, {projection: {'_id': false, 'photos': false, 'routes': false, 'links': false, 'resources': false}}).limit(limit).toArray();
 		res.json(summits);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/summits/near', (req, res) => {
+app.get('/summits/near', async (req, res) => {
 	let limit = 100;
 	if (req.query.limit) {
 		let limitOverride = parseInt(req.query.limit);
@@ -117,18 +115,16 @@ app.get('/summits/near', (req, res) => {
 		query.validFrom = {$lte: new Date()};
 		query.validTo = {$gte: new Date()};
 	}
-	db.getDb().collection('summits').find(query, {projection: {'_id': false, 'photos': false, 'routes': false, 'links': false, 'resources': false}}).limit(limit).toArray((err, summits) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+	try {
+		const summits = await db.getDb().collection('summits').find(query, {projection: {'_id': false, 'photos': false, 'routes': false, 'links': false, 'resources': false}}).limit(limit).toArray();
 		res.json(summits);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/summits/recent_photos/:associations/:days', (req, res) => {
+app.get('/summits/recent_photos/:associations/:days', async (req, res) => {
 	let limit = 100;
 	let days = req.params.days;
 	if (req.query.limit) {
@@ -143,43 +139,38 @@ app.get('/summits/recent_photos/:associations/:days', (req, res) => {
 	if (/^([A-Z0-9]{1,3}\|?)+$/.test(req.params.associations)) {
 		query.code = {$regex: new RegExp("^(" + req.params.associations + ")/")};
 	}
-	db.getDb().collection('summits').find(query, {projection: {'_id': false, 'routes': false, 'links': false, 'resources': false}}).sort({"photos.uploadDate": -1}).limit(limit).toArray((err, summits) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+	try {
+		const summits = await db.getDb().collection('summits').find(query, {projection: {'_id': false, 'routes': false, 'links': false, 'resources': false}}).sort({"photos.uploadDate": -1}).limit(limit).toArray();
 		res.json(summits);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/summits/:association/:code', (req, res) => {
+app.get('/summits/:association/:code', async (req, res) => {
 	res.cacheControl = {
 		noCache: true
 	};
-	
-	db.getDb().collection('summits').findOne({code: req.params.association + '/' + req.params.code, retired: {$in: [null, false]}}, {projection: {'_id': false}}, (err, summit) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
 
+	try {
+		const summit = await db.getDb().collection('summits').findOne({code: req.params.association + '/' + req.params.code, retired: {$in: [null, false]}}, {projection: {'_id': false}});
 		if (!summit) {
 			res.status(404).end();
 			return;
 		}
 
 		let associationCode = summit.code.substring(0, summit.code.indexOf('/'));
-		db.getDb().collection('associations').findOne({code: associationCode}, (err, association) => {
-			if (association) {
-				summit.isoCode = association.isoCode;
-				summit.continent = association.continent;
-			}
-			res.json(summit);
-		});
-	});
+		const association = await db.getDb().collection('associations').findOne({code: associationCode});
+		if (association) {
+			summit.isoCode = association.isoCode;
+			summit.continent = association.continent;
+		}
+		res.json(summit);
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
 // Dummy POST endpoint to help browser invalidate cache after uploading photos
@@ -191,48 +182,39 @@ app.post('/summits/:association/:code', (req, res) => {
     res.status(204).end();
 });
 
-app.get('/associations/all', (req, res) => {
-	db.getDb().collection('associations').find({}, {projection: {'_id': false}}).toArray((err, associations) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+app.get('/associations/all', async (req, res) => {
+	try {
+		const associations = await db.getDb().collection('associations').find({}, {projection: {'_id': false}}).toArray();
 		res.json(associations);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/associations/:association', (req, res) => {
-	db.getDb().collection('associations').findOne({code: req.params.association}, {projection: {'_id': false}}, (err, association) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+app.get('/associations/:association', async (req, res) => {
+	try {
+		const association = await db.getDb().collection('associations').findOne({code: req.params.association}, {projection: {'_id': false}});
 		if (!association) {
 			res.status(404).end();
 			return;
 		}
 
 		res.json(association);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/regions/:association/:region', (req, res) => {
+app.get('/regions/:association/:region', async (req, res) => {
 	let region = req.params.association + '/' + req.params.region;
 	if (!region.match(/^[A-Z0-9]+\/[A-Z0-9]+$/)) {
 		res.status(400).end();
 		return;
 	}
-	db.getDb().collection('summits').find({code: {'$regex': '^' + region}, retired: {$in: [null, false]}}, {projection: {'_id': false, 'routes': false, 'links': false, 'resources': false}}).toArray((err, summits) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
-
+	try {
+		const summits = await db.getDb().collection('summits').find({code: {'$regex': '^' + region}, retired: {$in: [null, false]}}, {projection: {'_id': false, 'routes': false, 'links': false, 'resources': false}}).toArray();
 		summits.forEach(summit => {
 			if (summit.photos && summit.photos.length > 0) {
 				summit.hasPhotos = true;
@@ -241,10 +223,13 @@ app.get('/regions/:association/:region', (req, res) => {
 		});
 
 		res.json(summits);
-	});
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/activators/search', (req, res) => {
+app.get('/activators/search', async (req, res) => {
 	let skip = 0;
 	if (req.query.skip) {
 		skip = parseInt(req.query.skip);
@@ -277,48 +262,39 @@ app.get('/activators/search', (req, res) => {
 		query = {callsign: {'$regex': req.query.q, '$options': 'i'}};
 	}
 
-	db.getDb().collection('activators').countDocuments(query, (err, count) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
+	try {
+		const count = await db.getDb().collection('activators').countDocuments(query);
 		let cursor = db.getDb().collection('activators').find(query, {projection: {'_id': false}}).sort(sort);
-
-		cursor.skip(skip).limit(limit).toArray((err, activators) => {
-			res.json({activators, total: count});
-			cursor.close();
-		});
-	});
+		const activators = await cursor.skip(skip).limit(limit).toArray();
+		res.json({activators, total: count});
+		cursor.close();
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
-app.get('/activators/:callsign', (req, res) => {
+app.get('/activators/:callsign', async (req, res) => {
 	let query = {callsign: req.params.callsign}
 	if (/^[0-9]+$/.test(req.params.callsign)) {
 		// User ID
 		query = {userId: parseInt(req.params.callsign)}
 	}
 
-	db.getDb().collection('activators').findOne(query, {projection: {'_id': false}}, (err, activator) => {
-		if (err) {
-			console.error(err);
-			res.status(500).end();
-			return;
-		}
+	try {
+		let activator = await db.getDb().collection('activators').findOne(query, {projection: {'_id': false}});
 		if (!activator) {
-			// Try alternative variations
-			db.getDb().collection('activators').findOne({callsign: { $in: utils.makeCallsignVariations(req.params.callsign) }}, {projection: {'_id': false}}, (err, activator) => {
-				if (activator) {
-					res.json(activator);
-				} else {
-					res.status(404).end();
-				}
-			});
-			return;
+			activator = await db.getDb().collection('activators').findOne({callsign: { $in: utils.makeCallsignVariations(req.params.callsign) }}, {projection: {'_id': false}});
 		}
-
-		res.json(activator);
-	});
+		if (activator) {
+			res.json(activator);
+		} else {
+			res.status(404).end();
+		}
+	} catch (err) {
+		console.error(err);
+		res.status(500).end();
+	}
 });
 
 app.get('/map_server', (req, res) => {
@@ -372,7 +348,7 @@ app.get('/my_country', (req, res) => {
 	}
 });
 
-app.post('/mapsession', (req, res) => {
+app.post('/mapsession', async (req, res) => {
 	let type = req.body.type;
 	if (!type) {
 		type = 'unknown';
@@ -386,14 +362,13 @@ app.post('/mapsession', (req, res) => {
 		sessionId: req.body.sessionId || null
 	};
 	
-	db.getDb().collection('mapsessions').insertOne(sessionDoc, (err, result) => {
-		if (err) {
-			console.error('Error inserting map session:', err);
-			res.status(500).end();
-			return;
-		}
+	try {
+		await db.getDb().collection('mapsessions').insertOne(sessionDoc);
 		res.json({});
-	});
+	} catch (err) {
+		console.error('Error inserting map session:', err);
+		res.status(500).end();
+	}
 });
 
 app.listen(config.http.port, config.http.host);

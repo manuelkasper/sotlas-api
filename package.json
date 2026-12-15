@@ -33,7 +33,7 @@
     "maxmind": "^4.3.28",
     "minio": "^8.0.7",
     "moment": "^2.24.0",
-    "mongodb": "^4.8.1",
+    "mongodb": "^7.10.0",
     "multer": "^2.0.2",
     "node-cron": "^4.6.0",
     "promise-retry": "^2.0.1",

@@ -8,7 +8,7 @@ const summits = require('./summits');
 let router = express.Router();
 module.exports = router;
 
-router.get('/:callsign', (req, res) => {
+router.get('/:callsign', async (req, res) => {
 	res.cacheControl = {
 		noCache: true
 	};
@@ -19,17 +19,19 @@ router.get('/:callsign', (req, res) => {
 		query = {userId: req.params.callsign}
 	}
 
-	db.getDb().collection('activators').findOne(query, (err, activator) => {
-		if (err) {
-			res.status(500).end();
-			return;
-		}
-		if (!activator) {
-			res.status(404).end();
-			return;
-		}
+	let activator;
+	try {
+		activator = await db.getDb().collection('activators').findOne(query);
+	} catch (err) {
+		res.status(500).end();
+		return;
+	}
+	if (!activator) {
+		res.status(404).end();
+		return;
+	}
 
-		axios.get('https://api-db2.sota.org.uk/logs/activator/' + activator.userId + '/99999/1')
+	axios.get('https://api-db2.sota.org.uk/logs/activator/' + activator.userId + '/99999/1')
 			.then(response => {
 				let activations = response.data.map(activation => {
 					return {
@@ -61,7 +63,6 @@ router.get('/:callsign', (req, res) => {
 				res.end();
 				return;
 			})
-	});
 });
 
 function extractModeQsos(activation) {

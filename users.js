@@ -19,38 +19,39 @@ router.use((req, res, next) => {
     next();
 });
 
-router.get("/me", jwtCallback, (req, res) => {
+router.get("/me", jwtCallback, async (req, res) => {
     const reqUserId = req.auth.userid;
     if (!reqUserId) {
         return res.status(401).send("Missing userid in SSO token").end();
     }
 
-    db.getDb().collection(DB_COLLECTION_USERS).findOne({userid: reqUserId}, (err, user) => {
-        if (err) {
-            return res.status(500).end();
-        }
+    let user;
+    try {
+        user = await db.getDb().collection(DB_COLLECTION_USERS).findOne({userid: reqUserId});
+    } catch (err) {
+        return res.status(500).end();
+    }
 
-        if (!user) {
-            return res.status(404).end();
-        }
+    if (!user) {
+        return res.status(404).end();
+    }
 
-        let userSummits = Array.isArray(user.userSummits) ? user.userSummits : [];
-        let summitObjectList = userSummits.map(userSummit => {
-            userSummit.summit = {code: userSummit.code};
-            delete userSummit.code;
-            return userSummit;
-        })
-        summitUtils.lookupSummits(summitObjectList)
-            .then(userDataWithSummits => {
-                user.userSummits = userDataWithSummits;
-                return res.json(user);
-            });
-    });
+    let userSummits = Array.isArray(user.userSummits) ? user.userSummits : [];
+    let summitObjectList = userSummits.map(userSummit => {
+        userSummit.summit = {code: userSummit.code};
+        delete userSummit.code;
+        return userSummit;
+    })
+    summitUtils.lookupSummits(summitObjectList)
+        .then(userDataWithSummits => {
+            user.userSummits = userDataWithSummits;
+            return res.json(user);
+        });
 });
 
 router.post("/me/settings",
     jwtCallback,
-    (req, res) => {
+    async (req, res) => {
 
         const reqUserId = req.auth.userid;
         if (!reqUserId) {
@@ -69,18 +70,17 @@ router.post("/me/settings",
             update.$set = newSettings;
         }
 
-        db.getDb().collection(DB_COLLECTION_USERS).updateOne(
-            {userid: reqUserId},
-            update,
-            {upsert: true},
-            (err) => {
-                if (err) {
-                    console.error(err);
-                    return res.status(500).end();
-                }
-                return res.status(200).end();
-            }
-        );
+        try {
+            await db.getDb().collection(DB_COLLECTION_USERS).updateOne(
+                {userid: reqUserId},
+                update,
+                {upsert: true}
+            );
+            return res.status(200).end();
+        } catch (err) {
+            console.error(err);
+            return res.status(500).end();
+        }
     });
 
 router.get("/me/tags", jwtCallback, (req, res) => {

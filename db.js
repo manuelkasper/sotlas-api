@@ -1,17 +1,16 @@
 const MongoClient = require('mongodb').MongoClient;
 const config = require('./config');
-const assert = require('assert');
 
 let db = null
-let client
-const connectPromise = new Promise((resolve, reject) => {
-  client = new MongoClient(config.mongodb.url)
-  client.connect(function (err) {
-    assert.equal(null, err)
-    db = client.db(config.mongodb.dbName)
-    resolve()
-  });
-});
+let client = new MongoClient(config.mongodb.url)
+const connectPromise = client.connect().then(() => {
+  db = client.db(config.mongodb.dbName)
+})
+
+connectPromise.catch(err => {
+  console.error(err)
+  process.exit(1)
+})
 
 exports.getDb = function() {
 	return db

@@ -1,13 +1,13 @@
 const axios = require('axios');
 const MongoClient = require('mongodb').MongoClient;
 const config = require('../config');
-const assert = require('assert');
 
-const client = new MongoClient(config.mongodb.url, {useUnifiedTopology: true});
-client.connect(function (err) {
-	assert.equal(null, err);
-	
+const client = new MongoClient(config.mongodb.url);
+client.connect().then(() => {
 	updateSotatrails(client.db(config.mongodb.dbName));
+}).catch(err => {
+	console.error(err);
+	process.exit(1);
 });
 
 function updateSotatrails(db) {	
@@ -28,9 +28,10 @@ function updateSotatrails(db) {
 				}});
 			});
 
-			db.collection('summits').bulkWrite(bulkWrites, (err, r) => {
-				if (err)
-					console.error(err);
+			db.collection('summits').bulkWrite(bulkWrites).then(() => {
+				client.close();
+			}).catch(err => {
+				console.error(err);
 				client.close();
 			});
 		})

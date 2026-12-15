@@ -1,14 +1,14 @@
 const axios = require('axios');
 const MongoClient = require('mongodb').MongoClient;
 const config = require('../config');
-const assert = require('assert');
 const htmlparser = require('htmlparser2');
 
-const client = new MongoClient(config.mongodb.url, {useUnifiedTopology: true});
-client.connect(err => {
-	assert.equal(null, err);
-	
+const client = new MongoClient(config.mongodb.url);
+client.connect().then(() => {
 	importActivators(client.db(config.mongodb.dbName));
+}).catch(err => {
+	console.error(err);
+	process.exit(1);
 });
 
 async function importActivators(db) {
