@@ -186,6 +186,8 @@ export async function handleSotaCal(req: Request, res: Response): Promise<void> 
   const filter = req.query.filter as string | undefined;
   const modes = req.query.modes as string | undefined;
   const continents = req.query.continents as string | undefined;
+  const points = req.query.points as string | undefined;
+  const pointsOp = req.query.pointsOp as string | undefined;
 
   try {
     // Get alerts from the cached alerts.js module
@@ -225,6 +227,20 @@ export async function handleSotaCal(req: Request, res: Response): Promise<void> 
         if (!alert.summit || !alert.summit.continent) return false;
         return continentList.includes(alert.summit.continent);
       });
+    }
+
+    // Summit points: points=4&pointsOp=gte ("at least") or pointsOp=lte ("at most").
+    // A missing or non-numeric value leaves the list unfiltered.
+    if (typeof points === "string" && points.length > 0) {
+      const threshold = Number(points);
+      if (Number.isFinite(threshold)) {
+        const atMost = pointsOp === "lte";
+        filteredAlerts = filteredAlerts.filter(alert => {
+          const summitPoints = Number(alert.summit && alert.summit.points);
+          if (!Number.isFinite(summitPoints)) return false;
+          return atMost ? summitPoints <= threshold : summitPoints >= threshold;
+        });
+      }
     }
 
     if (format === "json") {
