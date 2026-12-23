@@ -90,14 +90,6 @@ config.solardata = {
 	dailySolarIndicesUrl: 'https://services.swpc.noaa.gov/text/daily-solar-indices.txt'
 };
 
-config.mapTiler = {
-	apiKey: process.env.MAPTILER_API_KEY
-};
-
-config.turnstile = {
-	secretKey: process.env.TURNSTILE_SECRET_KEY
-};
-
 config.cronjobs = [
 	{
 		script: 'importActivators',

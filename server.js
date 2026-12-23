@@ -17,7 +17,6 @@ const photos_router = require('./photos_router');
 const solardata = require('./solardata');
 const maxmind = require('maxmind');
 const cronjobs = require('./cronjobs');
-const mapkey = require('./mapkey');
 const cors = require('cors');
 
 let geoLookup;
@@ -55,7 +54,6 @@ app.use('/activations', activations);
 app.use('/users', users);
 app.use('/photos', photos_router);
 app.use('/solardata', solardata);
-app.use('/mapkey', mapkey);
 
 // SOTA Calendar (iCal) endpoint
 const sotacal = require('./sotacal');
@@ -345,29 +343,6 @@ app.get('/my_country', (req, res) => {
 		res.json({});
 	} else {
 		res.json({country: geo.country.iso_code});
-	}
-});
-
-app.post('/mapsession', async (req, res) => {
-	let type = req.body.type;
-	if (!type) {
-		type = 'unknown';
-	}
-	
-	let sessionDoc = {
-		type: type,
-		timestamp: new Date(),
-		ipAddress: utils.anonymizeIP(req.ip),
-		userAgent: req.get('User-Agent') || null,
-		sessionId: req.body.sessionId || null
-	};
-	
-	try {
-		await db.getDb().collection('mapsessions').insertOne(sessionDoc);
-		res.json({});
-	} catch (err) {
-		console.error('Error inserting map session:', err);
-		res.status(500).end();
 	}
 });
 
